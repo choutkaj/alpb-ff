@@ -153,6 +153,10 @@ class Parameters:
         return Parameters(copy.deepcopy(self.data))
 
     @property
+    def charge_model(self) -> str:
+        return self.data["charge_model"]
+
+    @property
     def types(self) -> dict[str, dict[str, float]]:
         return self.data["types"]
 

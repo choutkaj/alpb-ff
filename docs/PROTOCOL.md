@@ -189,3 +189,56 @@ This makes A1 stricter; nothing else in it changes.
   validation loss was 0.440.
 - A3 and A4 do not decide whether the set ships, and A3 compares a model fitted to
   FreeSolv with one that is not fitted.
+
+## Amendment 4, 2026-12-24
+
+Written before any fit or test described here was run. The set for Ash charges does not
+change.
+
+**Purpose.** The user of this project asked for water sets for two further charge models of
+kekule, so that every charge model it offers can be used with water. This reverses the
+earlier decision to have a set for Ash charges only. Both models need only the molecular
+graph:
+
+- `kekule.gasteiger`: Gasteiger–Marsili charges with kekule's default options;
+- `kekule.eeq_graph`: the published EEQ 2019 parameters (doi:10.1063/1.5090222) with
+  distances along bonds. Neither is refitted, to Ash or anything else.
+
+**Fit.** Each gets one fit with `params/recipe.json`: same start, stages, data, splits,
+weights and stopping rules. Only the charges, `charge_model`, name and description differ.
+There is no choice between forms and no second attempt.
+
+**What was seen before.** Trial fits of both models in December 2026, with other atom types and
+without the torsional loss term, were run on the FreeSolv, FlexiSol, ion and Riniker test
+sets. MAE or relative RMSE for Gasteiger and EEQ-graph: FreeSolv 5.3 and 5.3 kJ/mol,
+FlexiSol 11.1 and 14.1, all test ions 25 and 30, atomic forces 0.64 and 0.53. EEQ-graph was
+worst for molecules with four or more fluorine atoms. In all of these trials a start with
+`born_scale` 1.25 was better than one with 1.0, so only 1.25 is run. OBC2/ACE with both kinds of
+charges has been run on the same sets too. SolProp and torsional forces of a fitted set are new for both.
+
+**Second blind set.** Ranks 6001 to 7000 of the training part of `splits/riniker.json`,
+all conformers. No fit, validation or test has used them. It is evaluated once, with the
+final sets. The first blind set is used up and is not evaluated.
+
+**Baselines.** OBC2/ACE with the same charges as the set (the alternative without a fit),
+OBC2/ACE with Ash charges, atom counts, and the Ash set.
+
+**Rules**, for each set on its own, with 95 % paired bootstraps over molecules:
+
+- **B1** torsional forces (lever-weighted relative RMSE): on the second blind set below
+  OBC2/ACE with the same charges, the interval of the difference excluding 0, and on the
+  external test set not above it by an interval excluding 0. On both sets the upper end of the
+  set's own interval is below 1, the error of a model without solvent forces.
+- **B2** the same for atomic forces.
+- **B3** the MAE on FreeSolv test, SolProp and FlexiSol is not above that of atom counts by an
+  interval excluding 0.
+- **B4** the MAE on the experimental test ions is below that of OBC2/ACE with the same charges,
+  the interval of the difference excluding 0.
+
+A set that fails B1 or B2 is not shipped. A set that fails B3 or B4 can ship, but its
+description, the readmes and the report must say for which molecules its free energies are not
+better than counting atoms, or that it is not suited to ions.
+
+**Reported, but without a rule:** computed anions; FlexiSol molecules with fewer than four and
+with four or more fluorine atoms; every test next to the Ash set, which is expected to stay the
+most accurate.

@@ -1,7 +1,8 @@
 # Fit, accuracy and limitations
 
 This report covers `params/alpb-ff.json`, the parameters of the model in
-`docs/MODEL.md`. `docs/PROTOCOL.md` holds the rules it was judged by and
+`docs/MODEL.md` for Ash charges. The last section covers the sets for two other charge
+models. `docs/PROTOCOL.md` holds the rules it was judged by and
 how they changed; `docs/DATA.md` describes the data. Free energies are in kJ/mol.
 Intervals are 95 % bootstraps over molecules, paired for differences.
 
@@ -173,8 +174,8 @@ The errors on computed anions are about as large as OBC2/ACE's: 20.2 against 22.
   static: forces and free energies at given geometries. The forces come from a fixed-charge
   force field in TIP3P water, so the model inherits its errors.
 - **Charges.** The reference forces were computed with AM1-BCC charges and the model uses
-  Ash charges, which differ by 0.031 e (root mean square). Ash is the only supported
-  charge model.
+  Ash charges, which differ by 0.031 e (root mean square). A set is
+  only valid with the charge model it names.
 - **Ions.** Single charges only. Experimental values carry errors of 6 to 17 kJ/mol. Amide-like
   anions rest on computed values alone, which are on average 6.7 kJ/mol more negative than
   experimental ones where both exist. There are 156 cations in all. `F.minus` keeps its
@@ -182,3 +183,77 @@ The errors on computed anions are about as large as OBC2/ACE's: 20.2 against 22.
 - **Drawing.** Types follow the drawn structure, so for some delocalized ions the energy
   depends on the resonance form (`docs/MODEL.md`).
 - **Cost** grows with the square of the number of atoms; there is no cutoff.
+
+## Sets for other charge models
+
+Amendment 4 of the protocol set the rules before these fits. kekule's Gasteiger and
+EEQ-graph charges each got one fit with the settings of `params/recipe.json`, and the
+1,000 molecules of the second blind set were evaluated once, with the final sets.
+
+- **EEQ-graph passes all four rules.** The set is `params/alpb-ff-eeq-graph.json`.
+- **Gasteiger fails B1 and is not shipped.** Its torsional forces are no better than
+  those of OBC2/ACE with the same charges on the blind set and worse on the external one.
+  `params/recipe-gasteiger.json` is kept as the record of the fit.
+
+**Use the Ash set wherever Ash charges are available.** It is better than both on every
+test here, although on SolProp the interval of the difference to EEQ-graph includes 0.
+
+| Relative RMSE | Molecules | Ash set | EEQ-graph set | OBC2, EEQ-graph | Gasteiger set | OBC2, Gasteiger | OBC2, Ash |
+|---|---|---|---|---|---|---|---|
+| Torsional forces, second blind set | 975 | 0.663 | 0.797 | 0.850 | 0.881 | 0.875 | 0.722 |
+| Torsional forces, external test set | 1000 | 0.719 | 0.827 | 0.910 | 0.926 | 0.887 | 0.836 |
+| Atomic forces, second blind set | 1000 | 0.322 | 0.506 | 0.784 | 0.629 | 0.879 | 0.564 |
+| Atomic forces, external test set | 1000 | 0.321 | 0.524 | 0.781 | 0.644 | 0.879 | 0.564 |
+
+| MAE, kJ/mol | Molecules | Ash set | EEQ-graph set | OBC2, EEQ-graph | Gasteiger set | OBC2, Gasteiger | OBC2, Ash | Atom counts |
+|---|---|---|---|---|---|---|---|---|
+| FreeSolv test | 128 | 3.8 | 5.2 | 11.3 | 5.4 | 18.0 | 6.6 | 9.2 |
+| SolProp, outside FreeSolv | 530 | 6.9 | 7.4 | 12.6 | 8.2 | 24.3 | 9.2 | 8.9 |
+| FlexiSol, drug-like | 270 | 10.1 | 14.1 | 19.3 | 11.2 | 27.4 | 13.1 | 12.8 |
+| FlexiSol, fewer than 4 F | 234 | 9.9 | 11.2 | 16.2 | 10.5 | 27.9 | | 11.2 |
+| FlexiSol, 4 or more F | 36 | 11.6 | 33.0 | 39.5 | 15.9 | 24.0 | | 23.4 |
+| Ions, experimental | 61 | 10.5 | 23.4 | 44.1 | 22.3 | 40.9 | 26.8 | – |
+| Anions, computed (D2A) | 703 | 20.2 | 28.8 | 49.1 | 27.2 | 53.3 | 22.1 | – |
+
+The rules, as the difference between the set and its comparison (95 % interval):
+
+| Rule | Test | EEQ-graph | Gasteiger |
+|---|---|---|---|
+| B1 | torsional forces, blind | −0.052 (−0.067 to −0.037) | +0.006 (−0.006 to +0.021), fails |
+| B1 | torsional forces, external | −0.083 (−0.095 to −0.070) | +0.039 (+0.029 to +0.049), fails |
+| B2 | atomic forces, blind | −0.278 (−0.289 to −0.266) | −0.250 (−0.260 to −0.240) |
+| B2 | atomic forces, external | −0.258 (−0.267 to −0.248) | −0.235 (−0.242 to −0.227) |
+| B3 | FreeSolv, against atom counts | −3.9 (−5.3 to −2.6) | −3.7 (−5.0 to −2.5) |
+| B3 | SolProp, against atom counts | −1.5 (−2.3 to −0.8) | −0.7 (−1.4 to +0.1) |
+| B3 | FlexiSol, against atom counts | +1.3 (−0.2 to +2.8) | −1.6 (−3.0 to −0.3) |
+| B4 | experimental ions | −20.7 (−29.5 to −10.9) | −18.6 (−27.8 to −9.1) |
+
+Limitations of the EEQ-graph set, beyond those above:
+
+- **Torsional forces are weak**, 0.80 and 0.83 where 1 is a model without solvent. OBC2/ACE
+  with Ash charges is better on the blind set (0.722) and equal on the external one.
+- **Molecules with four or more fluorine atoms** come out far too soluble, with a mean
+  absolute error of 33 kJ/mol. Counting atoms gives 23.
+- **Drug-like molecules in general**: on FlexiSol it is not shown to be better than counting
+  atoms. It passes B3 there only because the interval includes 0.
+- **Ions**: the median error on experimental ions is 16 kJ/mol, with a few very large ones.
+  Hydroxide, a test ion, is too negative by 198 kJ/mol. Use the Ash set for ions.
+- **Large molecules**: above 20 heavy atoms in SolProp (50 solutes) the mean absolute error is 14.1,
+  against 13.5 for the Ash set and 8.3 for OBC2/ACE with Ash charges.
+- **Extreme values.** The types of positive nitrogen and oxygen left their usual range in
+  the first ion stage: Born radii 0.056 and 0.052 nm, and a descreening factor of 3.4 for
+  oxygen. They probably make up for errors of the charges and should not be read as physical sizes. `N.plus` also occurs in
+  nitro groups. Molecules drawn with formal charges have larger errors than others, 8.8 against
+  4.9 kJ/mol on FreeSolv, from only 10 molecules.
+- **Elements**: the same ten as the Ash set. EEQ-graph charges cover more, but there are no
+  data here to fit other elements to.
+
+The Gasteiger fit lacks one validation molecule, whose charges kekule refuses. The
+Gasteiger neutral stage reached 80 iterations with its best score at iteration 65, the EEQ-graph
+one stopped after 35 with its best at 15.
+
+`kekule-alpb` reads the EEQ-graph set as it is. With charges computed by kekule itself, its energies
+agree with the trainer's to 1e-12 kJ/mol on the 1,422 molecules of the FreeSolv, SolProp and ion tests.
+`fixtures/golden-eeq-graph.json` holds reference values for both implementations. With UFF and EEQ-graph
+charges, all 41 of its molecules with more than one atom minimize in this water to a gradient below
+0.1 kJ/mol/nm.

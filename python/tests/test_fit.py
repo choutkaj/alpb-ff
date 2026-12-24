@@ -12,7 +12,7 @@ import pytest
 import torch
 
 from alpbff_train import fit, golden
-from alpbff_train.data import Molecule, holdout, rank
+from alpbff_train.data import DataError, Molecule, holdout, rank
 from alpbff_train.model import F64, evaluate, gradient
 from alpbff_train.params import ParameterError, Parameters
 
@@ -33,8 +33,8 @@ def synthetic(truth: Parameters) -> fit.Data:
         x = torch.tensor([m["positions_nm"]], dtype=F64, requires_grad=True)
         e = evaluate(x, q, truth.atoms(m["atom_types"]), truth.globals())["total"]
         targets = {"dg_exp": float(e.detach()[0]), "dg_exp_unc": 2.0}
-        out.append(Molecule(m["id"], "", m["elements"], m["bonds"], m["atom_types"], q, x.detach(), -gradient(e, x), [{}], targets))
-    ions = [m for m in out if round(float(m.charge.sum()))]
+        out.append(Molecule(m["id"], "", m["elements"], m["bonds"], m["atom_types"], {truth.charge_model: q}, x.detach(), -gradient(e, x), [{}], targets))
+    ions = [m for m in out if round(float(m.charge(truth.charge_model).sum()))]
     neutral = [m for m in out if m not in ions]
     big = [m for m in neutral if len(m.elements) > 14]
     small = [m for m in neutral if m not in big]
@@ -93,7 +93,7 @@ def test_fit_recovers_known_parameters(tmp_path: Path, monkeypatch: pytest.Monke
     truth = params.copy()
     truth.data["globals"]["energy_shift_kj_per_mol"] += 2.0
     truth.types["O.dbl"]["born_radius_nm"] *= 1.05
-    monkeypatch.setattr(fit, "load", lambda _: synthetic(truth))
+    monkeypatch.setattr(fit, "load", lambda *_: synthetic(truth))
     s = stage(train=["energy_shift", "born_radius"], keys=["O.dbl"], prior=0.0, max_iterations=10)
     fitted = fit.run_stage(params, s, tmp_path, workers=1)
     summary = json.loads((tmp_path / "test.summary.json").read_text())
@@ -168,6 +168,31 @@ def test_repeated_fields_are_errors(tmp_path: Path) -> None:
     (tmp_path / "p.json").write_text(text.replace('"descreening"', '"descreening": 1, "descreening"', 1), encoding="utf-8")
     with pytest.raises(ParameterError, match="descreening.*repeated"):
         Parameters.load(tmp_path / "p.json")
+
+
+def test_a_recipe_can_name_the_charge_model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    folder = golden.PARAMETERS.parent
+    recipe = json.loads((folder / "recipe.json").read_text(encoding="utf-8"))
+    recipe |= {"charge_model": "kekule.gasteiger", "start": str(folder / recipe["start"])}
+    (tmp_path / "recipe.json").write_text(json.dumps(recipe), encoding="utf-8")
+    monkeypatch.setattr(fit, "run_stage", lambda params, *_: params)
+    assert fit.run_recipe(tmp_path / "recipe.json", tmp_path, 1).charge_model == "kekule.gasteiger"
+
+
+def test_the_fit_uses_the_charges_of_the_sets_model() -> None:
+    params = Parameters.load(golden.PARAMETERS)
+    data = synthetic(params)
+    for m in data.training() + data.dg["validation"]:
+        m.charges["kekule.gasteiger"] = 2.0 * m.charge(params.charge_model)
+    space = fit.Space(params, stage(), {params.entry(t) for m in data.training() for t in m.types})
+    weights = dict.fromkeys(fit.TERMS, 1.0)
+    ash = fit.make_items(data, space, params, weights)["train"]
+    params.data["charge_model"] = "kekule.gasteiger"
+    other = fit.make_items(data, space, params, weights)["train"]
+    assert all(torch.equal(b.charge, 2.0 * a.charge) for a, b in zip(ash, other, strict=True))
+    data.dg["train"][0].charges.pop("kekule.gasteiger")
+    with pytest.raises(DataError, match="has no kekule.gasteiger charges"):
+        fit.make_items(data, space, params, weights)
 
 
 def test_fitted_files_do_not_keep_the_metadata_of_the_start(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
