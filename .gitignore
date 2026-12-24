@@ -1,0 +1,11 @@
+target/
+/data/
+/runs/
+/local/
+/python/.venv/
+__pycache__/
+*.pyc
+*.pt
+.claude/
+.pytest_cache/
+/python/.pytest_tmp/

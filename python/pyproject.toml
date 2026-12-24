@@ -1,0 +1,25 @@
+[project]
+name = "alpbff-train"
+version = "0.1.0"
+description = "Independent PyTorch implementation of the alpb-ff implicit water model, used for fitting."
+readme = "README.md"
+license = "MIT OR Apache-2.0"
+requires-python = "==3.12.*"
+dependencies = [
+    "numpy",
+    "torch",
+]
+
+[dependency-groups]
+dev = [
+    "pytest",
+]
+
+[build-system]
+requires = ["uv_build>=0.11,<0.12"]
+build-backend = "uv_build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "--basetemp=.pytest_tmp"
+filterwarnings = ["ignore:Converting a tensor with requires_grad=True to a scalar:UserWarning"]

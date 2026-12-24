@@ -1,0 +1,29 @@
+[package]
+name = "alpbff-prepare"
+version = "0.2.0"
+edition = "2021"
+rust-version = "1.89"
+description = "Prepares the alpb-ff fitting and test datasets with NAGL Ash charges"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/choutkaj/alpb-ff"
+publish = false
+
+# One published kekule revision, so that everyone prepares the same data.
+[dependencies]
+flate2 = "1"
+kekule = { git = "https://github.com/choutkaj/kekule", rev = "0aeae372214f696b3841a3b8ab82d320ff6d4ce2" }
+kekule-nagl = { git = "https://github.com/choutkaj/kekule", rev = "0aeae372214f696b3841a3b8ab82d320ff6d4ce2" }
+kekule-openff = { git = "https://github.com/choutkaj/kekule", rev = "0aeae372214f696b3841a3b8ab82d320ff6d4ce2", default-features = false, features = ["ash"] }
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[workspace]
+
+[lints.rust]
+missing_debug_implementations = "warn"
+unreachable_pub = "warn"
+
+# NAGL inference and the bundled Ash model decode in test builds.
+[profile.dev.package."*"]
+opt-level = 3
