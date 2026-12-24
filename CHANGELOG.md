@@ -6,6 +6,13 @@ results are in `docs/REPORT.md`.
 
 ## Unreleased (0.1.0)
 
+### A set for EEQ-graph charges (2026-12-24)
+- `params/alpb-ff-eeq-graph.json` is a water set for kekule's EEQ-graph charges. It passes the
+  rules of Amendment 4, but is less accurate than the Ash set on every test.
+- A set for Gasteiger charges was fitted under the same rules, failed on torsional forces and is
+  not included.
+- The trainer takes the charges of the charge model that a parameter set names.
+
 ### Water only, atom types (2026-12-23)
 - The model is again parameterized per atom type, for water and NAGL Ash charges
   only. The 25-solvent and Gasteiger sets, the Rust core, the GPU backend and the

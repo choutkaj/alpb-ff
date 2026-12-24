@@ -1,0 +1,116 @@
+{
+ "name": "alpb-ff-water-gasteiger-1",
+ "description": "Water with kekule's Gasteiger charges, for neutral molecules and singly charged ions of H, C, N, O, F, P, S, Cl, Br and I. Licensed CC BY-SA 4.0.",
+ "charge_model": "kekule.gasteiger",
+ "provenance": {
+  "method": "params/recipe-gasteiger.json, the three stages in order",
+  "sources": [
+   "Mean solvent forces: Katzberger and Riniker 2024, doi:10.3929/ethz-b-000667722, CC BY-SA 4.0",
+   "Hydration free energies: FreeSolv v0.52, doi:10.5281/zenodo.1161245, CC BY 4.0",
+   "Ions: IonSolv-Aq v1.0, doi:10.5281/zenodo.10081239, CC BY 4.0",
+   "Ions: DISSOLVE v1, doi:10.22000/883, CC BY 4.0",
+   "Anions, computed values: DISSOLVE2-ANIONS v2a, doi:10.5281/zenodo.15604045, CC BY 4.0"
+  ]
+ },
+ "start": "alpb-ff-initial.json",
+ "stages": [
+  {
+   "name": "neutral",
+   "train": [
+    "born_radius",
+    "descreening",
+    "surface_tension",
+    "charge_surface",
+    "born_scale",
+    "probe_radius",
+    "energy_shift"
+   ],
+   "prior": 0.1,
+   "riniker": 5000,
+   "riniker_validation": 2000,
+   "torsion": 1.0,
+   "score": {
+    "force": 0.4,
+    "torsion": 0.4,
+    "dg": 0.2
+   },
+   "start": {
+    "born_scale": 1.25
+   }
+  },
+  {
+   "name": "ions-1",
+   "train": [
+    "born_radius",
+    "descreening",
+    "surface_tension",
+    "charge_surface"
+   ],
+   "prior": 0.01,
+   "riniker": 600,
+   "riniker_validation": 200,
+   "torsion": 1.0,
+   "score": {
+    "force": 0.1,
+    "torsion": 0.1,
+    "dg": 0.2,
+    "ion": 1.0
+   },
+   "ions": [
+    "ionsolv",
+    "dissolve"
+   ],
+   "keys": [
+    "Br.minus",
+    "Cl.minus",
+    "I.minus",
+    "N.minus",
+    "N.plus",
+    "O.minus",
+    "S.minus",
+    "H.N.plus",
+    "H.N.minus",
+    "H.C.minus",
+    "C.minus",
+    "O.plus",
+    "H.O.plus",
+    "O.minus.loc",
+    "O.minus.zw"
+   ],
+   "freeze": [
+    "charge_surface[O.minus]",
+    "charge_surface[O.minus.loc]",
+    "charge_surface[O.minus.zw]"
+   ]
+  },
+  {
+   "name": "ions-2",
+   "train": [
+    "born_radius",
+    "descreening",
+    "surface_tension",
+    "charge_surface"
+   ],
+   "prior": 0.1,
+   "riniker": 600,
+   "riniker_validation": 200,
+   "torsion": 1.0,
+   "score": {
+    "force": 0.1,
+    "torsion": 0.1,
+    "dg": 0.2,
+    "ion": 1.0
+   },
+   "ions": [
+    "ionsolv",
+    "dissolve",
+    "d2a"
+   ],
+   "keys": [
+    "N.minus.am",
+    "H.N.minus.am",
+    "O.dbl.am"
+   ]
+  }
+ ]
+}

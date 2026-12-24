@@ -19,7 +19,7 @@ import numpy as np
 import torch
 
 from alpbff_train.baselines import AtomCounts, obc2
-from alpbff_train.data import Molecule, rank, read_objects, split
+from alpbff_train.data import ASH, Molecule, rank, read_objects, split
 from alpbff_train.model import evaluate, gradient
 from alpbff_train.params import Parameters
 from alpbff_train.torsions import projections, rotatable_bonds
@@ -32,19 +32,25 @@ class ValidationError(ValueError):
 Energy = Callable[[Molecule, torch.Tensor], torch.Tensor]
 
 RESAMPLES = 10_000
-#: Ranks of the training part of splits/riniker.json that form the blind set.
-BLIND = slice(5000, 6000)
+#: Ranks of the training part of splits/riniker.json that form the blind sets.
+BLIND = {1: slice(5000, 6000), 2: slice(6000, 7000)}
 #: Molar gas constant (kJ/mol/K) times 298.15 K.
 KT = 0.00831446261815324 * 298.15
 
 
+def is_baseline(path: str) -> bool:
+    return path.partition(":")[0] == "obc2"
+
+
 def model(path: str) -> Energy:
-    """The energy function of a parameter file, or of the baseline ``"obc2"``."""
-    if path == "obc2":
-        return obc2
+    """The energy function of a parameter file, with its own charge model, or of the baseline
+    ``"obc2"`` with Ash charges or ``"obc2:<charge model>"``."""
+    if is_baseline(path):
+        charge_model = path.partition(":")[2] or ASH
+        return lambda m, x: obc2(m, x, charge_model)
     params = Parameters.load(path)
     g = params.globals()
-    return lambda m, x: evaluate(x, m.charge, params.atoms(m.types), g)["total"]
+    return lambda m, x: evaluate(x, m.charge(params.charge_model), params.atoms(m.types), g)["total"]
 
 
 def flexisol(m: Molecule, w: np.ndarray) -> float:
@@ -100,10 +106,10 @@ def predict(models: Mapping[str, Energy], test: str, m: Molecule) -> dict[str, d
     return out
 
 
-def test_molecules(blind: bool) -> Iterator[tuple[str, Molecule]]:
-    """``(test, molecule)`` of the blind set only, or of every other test set."""
+def test_molecules(blind: int | None) -> Iterator[tuple[str, Molecule]]:
+    """``(test, molecule)`` of one blind set only, or of every other test set."""
     if blind:
-        for obj in read_objects("riniker-train", rank(split("riniker", "train"), "0")[BLIND]):
+        for obj in read_objects("riniker-train", rank(split("riniker", "train"), "0")[BLIND[blind]]):
             yield "blind", Molecule.from_json(obj)
         return
     for obj in read_objects("riniker-test"):
@@ -197,13 +203,16 @@ def markdown(summary: Mapping[str, Any], reference: str) -> str:
     return "\n".join(lines)
 
 
-def run(sets: Mapping[str, str], out: Path, *, reference: str = "obc2", workers: int = 1, blind: bool = False) -> str:
+def run(sets: Mapping[str, str], out: Path, *, reference: str = "obc2", workers: int = 1, blind: int | None = None) -> str:
     """Evaluate ``sets`` (name to parameter file) next to the baselines into the new directory
     ``out`` and return the tables. ``summary.json`` names each file with its SHA-256."""
     if out.exists() and any(out.iterdir()):
         raise ValidationError(f"The output directory {out} is not empty.")
     out.mkdir(parents=True, exist_ok=True)
-    files = {n: {"file": Path(p).name, "sha256": hashlib.sha256(Path(p).read_bytes()).hexdigest()} for n, p in sets.items()}
+    files = {
+        n: {"baseline": p} if is_baseline(p) else {"file": Path(p).name, "sha256": hashlib.sha256(Path(p).read_bytes()).hexdigest()}
+        for n, p in sets.items()
+    }
     sets = {"obc2": "obc2", **sets}
     results: dict[str, dict[str, dict[str, list[float]]]] = {n: {} for n in sets}
     jobs = list(test_molecules(blind))

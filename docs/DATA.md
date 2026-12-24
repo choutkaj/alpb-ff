@@ -60,8 +60,9 @@ Committed lists of molecule ids, without data:
 | `flexisol.json` | 270 solutes, all test; the other 20 are also in the training part of `freesolv.json` |
 | `solprop.json` | 530 solutes with an experimental value whose InChIKey connectivity block is not in FreeSolv, all test |
 
-Fits use the first 5,000 Riniker training molecules in the order of `sha256("0:<id>")`. Ranks 5,001 to
-6,000 are the blind set of `docs/PROTOCOL.md`; without stereochemistry, 6 of them are the same as a
+Fits use the first 5,000 Riniker training molecules in the order of `sha256("0:<id>")`. Ranks 6,001 to
+7,000 are the second blind set, used once for the sets of Amendment 4. Ranks 5,001 to
+6,000 are the first blind set of `docs/PROTOCOL.md`; without stereochemistry, 6 of them are the same as a
 training and 4 the same as a validation molecule.
 
 ## What the targets are
@@ -144,5 +145,12 @@ units, charge model, source, limit). Every other line is a molecule:
 | `elements`, `formal_charges` | per atom |
 | `bonds` | `[i, j, order, aromatic]`, `i < j` from 0; order 1 to 3, or 4 for any other |
 | `charges_ash`, `charges_ash_source` | Ash charges, e, from the network, its lookup table or a library |
+| `charges_gasteiger`, `charges_eeq_graph` | optional: charges of kekule's Gasteiger and EEQ-graph models, e, or null where the model refuses the molecule |
 | `conformers` | `coords` (nm), `target.mean_force` (kJ/mol/nm) or null, `source`: where it comes from and, for FlexiSol, the phase and `el_r2scan_3c` |
 | `targets` | `dg_exp` and its uncertainty `dg_exp_unc`, kJ/mol, or null |
+
+The two optional fields are needed only for the recipes that name those charge models. `prepare/` does not
+write them yet: EEQ-graph is not in the kekule revision it is built against. They were added to the prepared records by
+a separate tool built against a newer one, so the EEQ-graph and Gasteiger fits cannot be
+reproduced from this repository alone until `prepare/` is updated. Gasteiger charges are null for 2 of
+19,997 training molecules, one of them in the validation part.

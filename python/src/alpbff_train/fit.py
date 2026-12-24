@@ -236,11 +236,13 @@ def two_conformers(obj: dict[str, Any]) -> list[int]:
     return list(range(n)) if n <= 2 else sorted(random.Random(f"0:{obj['id']}").sample(range(n), 2))
 
 
-def load(stage: Stage) -> Data:
+def load(stage: Stage, charge_model: str) -> Data:
+    """The molecules of a stage, without those that the charge model gives no charges."""
+
     def parts(dataset: str, ids: Sequence[str]) -> dict[str, list[Molecule]]:
         train, validation = holdout(ids, 0.1, "val:0")
         mols = {o["id"]: Molecule.from_json(o) for o in read_objects(dataset, ids)}
-        return {"train": [mols[i] for i in train], "validation": [mols[i] for i in validation]}
+        return {p: [mols[i] for i in part if charge_model in mols[i].charges] for p, part in (("train", train), ("validation", validation))}
 
     wanted = {
         "train": set(rank(split("riniker", "train"), "0")[: stage.riniker]),
@@ -249,7 +251,9 @@ def load(stage: Stage) -> Data:
     force: dict[str, list[Molecule]] = {"train": [], "validation": []}
     for obj in read_objects("riniker-train", wanted["train"] | wanted["validation"]):
         part = "train" if obj["id"] in wanted["train"] else "validation"
-        force[part].append(Molecule.from_json(obj, two_conformers(obj)))
+        molecule = Molecule.from_json(obj, two_conformers(obj))
+        if charge_model in molecule.charges:
+            force[part].append(molecule)
     ion_ids = [i for i in split("ions", "train") if i.split(":", 1)[0] in stage.ions]
     ion = parts("ions", ion_ids) if ion_ids else {"train": [], "validation": []}
     return Data(parts("freesolv", split("freesolv", "train")), force, ion)
@@ -261,12 +265,12 @@ def make_items(data: Data, space: Space, params: Parameters, weights: Mapping[st
     def item(m: Molecule, scale: dict[str, float], energy: float = 0.0) -> Item:
         rows = torch.tensor([space.row[params.entry(t)] for t in m.types])
         if m.force is None or "force" not in scale:
-            return Item(rows, m.charge, m.x[:1], scale, energy)
+            return Item(rows, m.charge(params.charge_model), m.x[:1], scale, energy)
         projection = None
         if "torsion" in scale:
             bonds = rotatable_bonds(m.elements, m.bonds, m.x[0].numpy())
             projection = [torch.tensor(projections(x, bonds)[0]) for x in m.x.numpy()] if bonds else None
-        return Item(rows, m.charge, m.x, scale, 0.0, -m.force, projection)
+        return Item(rows, m.charge(params.charge_model), m.x, scale, 0.0, -m.force, projection)
 
     def weight(m: Molecule) -> float:
         s = m.targets.get("dg_exp_unc")
@@ -361,7 +365,7 @@ def run_stage(params: Parameters, stage: Stage, out: Path, workers: int) -> Para
     params.add_entries(stage.keys or [])
     for name, value in stage.start.items():
         params.data["globals"][GLOBAL_KEY[name]] = value
-    data = load(stage)
+    data = load(stage, params.charge_model)
     used = {params.entry(t) for m in data.training() for t in m.types}
     space = Space(params, stage, used)
     weights = {"dg": 1.0, "force": 1.0, "torsion": stage.torsion, "ion": 1.0}
@@ -389,11 +393,11 @@ def run_stage(params: Parameters, stage: Stage, out: Path, workers: int) -> Para
 
 def run_recipe(recipe: Path, out: Path, workers: int) -> Parameters:
     """Run every stage of a recipe, each from the result of the one before. Every file written
-    carries the recipe's name, description and provenance, not those of the start."""
+    carries the recipe's name, description, provenance and any charge model, not those of the start."""
     spec = json.loads(recipe.read_text(encoding="utf-8"))
     params = Parameters.load(recipe.parent / spec["start"])
     parent = params.data["name"]
-    params.data |= {"name": spec["name"], "description": spec["description"]}
+    params.data |= {k: spec[k] for k in ("name", "description", "charge_model") if k in spec}
     params.data["provenance"] = {"created": date.today().isoformat(), "parent": parent, **spec["provenance"]}
     out.mkdir(parents=True, exist_ok=True)
     for entry in spec["stages"]:

@@ -32,9 +32,10 @@ with their citations and licenses. The repository contains molecule ids
 (`splits/`) and, in `fixtures/golden.json`, the SMILES and one geometry of 44
 molecules from FreeSolv, IonSolv-Aq, DISSOLVE and DISSOLVE2-ANIONS (CC BY 4.0) and
 FlexiSol (MIT, copyright 2025 L. Wittmann, C. E. Selzer, S. Grimme), converted to
-nm, with charges, energies and gradients computed here.
+nm, with charges, energies and gradients computed here. `fixtures/golden-eeq-graph.json`
+holds only computed values for the same molecules.
 
 - `params/alpb-ff-initial.json` holds literature values only and is licensed like
   the code.
-- `params/alpb-ff.json` is fitted to CC BY-SA 4.0 data and licensed CC BY-SA 4.0;
-  `params/alpb-ff.json.license` names every data source.
+- `params/alpb-ff.json` and `params/alpb-ff-eeq-graph.json` are fitted to CC BY-SA 4.0 data
+  and licensed CC BY-SA 4.0; the `.license` file of each names every data source.

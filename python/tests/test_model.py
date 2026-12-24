@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import math
+from pathlib import Path
 
 import pytest
 import torch
@@ -87,9 +88,14 @@ def loaded(m: dict) -> tuple[torch.Tensor, torch.Tensor, dict[str, torch.Tensor]
     )
 
 
-@pytest.mark.parametrize("m", molecules(), ids=lambda m: m["id"])
-def test_reference_values(m: dict) -> None:
-    now = golden.results(m, Parameters.load(golden.PARAMETERS))
+CASES = [(m, golden.PARAMETERS) for m in golden.read()] + [
+    (m, golden.EEQ_GRAPH_PARAMETERS) for m in golden.read_eeq_graph()
+]
+
+
+@pytest.mark.parametrize(("m", "path"), CASES, ids=lambda v: v["id"] if isinstance(v, dict) else v.stem)
+def test_reference_values(m: dict, path: Path) -> None:
+    now = golden.results(m, Parameters.load(path))
     assert now["atom_types"] == m["atom_types"]
     for t in TERMS:
         assert now["energies_kj_per_mol"][t] == pytest.approx(m["energies_kj_per_mol"][t], rel=1e-10, abs=1e-10)
@@ -97,8 +103,13 @@ def test_reference_values(m: dict) -> None:
     assert float((a - b).abs().max()) <= 1e-8 * max(1.0, float(b.abs().max()))
 
 
-def test_reference_molecules_cover_every_parameter_entry() -> None:
-    p = Parameters.load(golden.PARAMETERS)
+def test_the_eeq_graph_file_has_every_molecule() -> None:
+    assert len(golden.read_eeq_graph()) == len(golden.read())
+
+
+@pytest.mark.parametrize("path", [golden.PARAMETERS, golden.EEQ_GRAPH_PARAMETERS], ids=lambda p: p.stem)
+def test_reference_molecules_cover_every_parameter_entry(path: Path) -> None:
+    p = Parameters.load(path)
     used = {p.entry(t) for m in molecules() for t in m["atom_types"]}
     assert set(p.types) - used <= {"F.minus"}  # no data set has a fluoride ion
 

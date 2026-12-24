@@ -8,7 +8,7 @@ from collections.abc import Sequence
 import numpy as np
 import torch
 
-from alpbff_train.data import Molecule
+from alpbff_train.data import ASH, Molecule
 from alpbff_train.model import COULOMB, F64, born_radii, pair_distances
 
 #: mbondi2 radii (nm); hydrogen on nitrogen is 0.13. Br and I are Bondi radii.
@@ -41,11 +41,11 @@ def gbsa_obc2(
     return polar + 4.0 * math.pi * surface_tension * ((radius + PROBE) ** 2 * (radius / born) ** 6).sum(-1)
 
 
-def obc2(m: Molecule, x: torch.Tensor) -> torch.Tensor:
-    """:func:`gbsa_obc2` of a molecule with its Ash charges."""
+def obc2(m: Molecule, x: torch.Tensor, charge_model: str = ASH) -> torch.Tensor:
+    """:func:`gbsa_obc2` of a molecule with its charges of one model."""
     radius = [RADIUS_H_ON_N if t.startswith("H.N") else RADIUS[z] for z, t in zip(m.elements, m.types, strict=True)]
     screening = [SCREENING[z] for z in m.elements]
-    return gbsa_obc2(x, m.charge, torch.tensor(radius, dtype=F64), torch.tensor(screening, dtype=F64))
+    return gbsa_obc2(x, m.charge(charge_model), torch.tensor(radius, dtype=F64), torch.tensor(screening, dtype=F64))
 
 
 class AtomCounts:

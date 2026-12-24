@@ -21,13 +21,18 @@ from alpbff_train.typing import atom_types
 _ID = re.compile(r'\{"id":"((?:[^"\\]|\\.)*)"')
 
 
+ASH = "openff-gnn-am1bcc-1.0.0"
+#: Charge model, as parameter files name it -> the field of a prepared record with its charges.
+CHARGE_FIELD = {ASH: "charges_ash", "kekule.gasteiger": "charges_gasteiger", "kekule.eeq_graph": "charges_eeq_graph"}
+
+
 class DataError(ValueError):
     """A dataset or split file that is missing or malformed."""
 
 
 @dataclass
 class Molecule:
-    """One molecule: ``x`` ``[C, N, 3]`` nm, NAGL Ash ``charge`` ``[N]`` e, mean solvent ``force``
+    """One molecule: ``x`` ``[C, N, 3]`` nm, ``charges`` ``[N]`` e by charge model, mean solvent ``force``
     ``[C, N, 3]`` kJ/mol/nm or None, and per-conformer ``sources``. Energies in ``targets`` are kJ/mol."""
 
     id: str
@@ -35,7 +40,7 @@ class Molecule:
     elements: list[int]
     bonds: list[list[int | bool]]
     types: list[str]
-    charge: torch.Tensor
+    charges: dict[str, torch.Tensor]
     x: torch.Tensor
     force: torch.Tensor | None
     sources: list[dict[str, Any]]
@@ -53,12 +58,18 @@ class Molecule:
             elements=obj["elements"],
             bonds=obj["bonds"],
             types=atom_types(obj["elements"], obj["formal_charges"], obj["bonds"]),
-            charge=torch.tensor(obj["charges_ash"], dtype=F64),
+            charges={m: torch.tensor(obj[f], dtype=F64) for m, f in CHARGE_FIELD.items() if obj.get(f) is not None},
             x=torch.tensor([c["coords"] for c in confs], dtype=F64),
             force=torch.tensor(forces, dtype=F64) if forces else None,
             sources=[c.get("source") or {} for c in confs],
             targets=obj["targets"] or {},
         )
+
+    def charge(self, model: str) -> torch.Tensor:
+        """The charges of a charge model."""
+        if model not in self.charges:
+            raise DataError(f"Molecule {self.id} has no {model} charges.")
+        return self.charges[model]
 
     def phase(self, name: str) -> list[int]:
         """Indices of the conformers of a FlexiSol phase (``"solv"`` or ``"gas"``)."""

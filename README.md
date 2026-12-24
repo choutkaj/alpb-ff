@@ -17,8 +17,9 @@ minimization and dynamics.
 | `docs/PROTOCOL.md` | candidates and acceptance rules, with dated amendments |
 | `docs/REPORT.md` | the fit, accuracy next to baselines, limitations |
 | `docs/DATA.md` | sources, licenses, preparation, splits |
-| `params/alpb-ff.json` | the fitted parameters; `alpb-ff-initial.json` are the literature values the fit starts from, `recipe.json` its settings |
-| `fixtures/golden.json` | reference values that both implementations must reproduce |
+| `params/alpb-ff-eeq-graph.json` | a less accurate set for kekule's EEQ-graph charges |
+| `params/alpb-ff.json` | the fitted parameters for Ash charges; `alpb-ff-initial.json` are the literature values the fit starts from, `recipe.json` its settings |
+| `fixtures/` | reference values that both implementations must reproduce, for each parameter set |
 | `python/` | the PyTorch implementation, the fit and the validation |
 | `prepare/`, `tools/data/` | downloading and preparing the data |
 
@@ -39,6 +40,11 @@ Free energies of large lipophilic molecules are too positive, by 13 kJ/mol on av
 20 heavy atoms in SolProp. Conformer populations and proteins have not been tested.
 `docs/REPORT.md` gives intervals and all limitations.
 
+A second set, `params/alpb-ff-eeq-graph.json`, belongs to the EEQ-graph charges of kekule. It is
+less accurate (torsional forces 0.83, atomic forces 0.52, FreeSolv 5.2 kJ/mol), and poor for
+ions and for molecules with four or more fluorine atoms. Use it only where Ash charges are not an
+option. A set for Gasteiger charges failed the acceptance rules.
+
 ## Reproducing the parameters
 
 Download and prepare the data (`docs/DATA.md`), then:
@@ -55,5 +61,5 @@ uv run python -m alpbff_train validate alpb-ff=../runs/fit/ions-2.json --out ../
 ## License
 
 The code is licensed under MIT or Apache-2.0, at your option. `params/alpb-ff.json`
-is licensed under CC BY-SA 4.0, because it is fitted to data under that license;
-keep `params/alpb-ff.json.license` with it. `NOTICE.md` lists sources.
+and `params/alpb-ff-eeq-graph.json` are licensed under CC BY-SA 4.0, because they are fitted to
+data under that license; keep the `.license` file of each with it. `NOTICE.md` lists sources.

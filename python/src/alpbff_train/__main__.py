@@ -15,10 +15,10 @@ def main() -> None:
     f = commands.add_parser("fit", help="run a fit recipe")
     f.add_argument("recipe", type=Path, nargs="?", default=REPO_ROOT / "params" / "recipe.json")
     v = commands.add_parser("validate", help="evaluate parameter files next to the baselines")
-    v.add_argument("sets", nargs="+", metavar="NAME=FILE")
+    v.add_argument("sets", nargs="+", metavar="NAME=FILE", help="FILE can be obc2:CHARGE_MODEL")
     v.add_argument("--reference", default="obc2", help="model that differences are taken from")
-    v.add_argument("--blind", action="store_true", help="the blind set instead of the other tests")
-    commands.add_parser("golden", help="recompute fixtures/golden.json with params/alpb-ff.json")
+    v.add_argument("--blind", type=int, choices=(1, 2), help="a blind set instead of the other tests")
+    commands.add_parser("golden", help="recompute fixtures/golden.json and golden-eeq-graph.json with their parameter sets")
     for p in (f, v):
         p.add_argument("--out", type=Path, required=True)
         p.add_argument("--workers", type=int, default=4)
